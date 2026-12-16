@@ -400,6 +400,13 @@ class Settings(BaseSettings):
     def _validate_celery_broker_url(cls, v: str) -> str:
         return validate_redis_url(v)
 
+    @field_validator("TRUSTED_PROXY_COUNT")
+    @classmethod
+    def _validate_trusted_proxy_count(cls, v: int) -> int:
+        if v < 0:
+            raise ValueError("TRUSTED_PROXY_COUNT must be non-negative")
+        return v
+
     @field_validator("SECRET_KEY")
     @classmethod
     def _validate_secret_key(cls, v: str) -> str:
