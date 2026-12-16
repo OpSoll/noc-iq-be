@@ -109,7 +109,7 @@ class OutageCountResponse(BaseModel):
 def count_outages_endpoint(
     severity: Severity | None = None,
     status: OutageStatus | None = None,
-    search: str | None = None,
+    search: str | None = Query(None, max_length=200),
     start_date: datetime | None = None,
     end_date: datetime | None = None,
     current_user=Depends(require_engineer),
@@ -119,7 +119,7 @@ def count_outages_endpoint(
 
     Clients previously fetched a full page purely to learn the total. The filters
     are the same ones ``GET /api/v1/outages`` accepts and are applied by the same
-    repository code path, so the two can never disagree — the alternative,
+    repository code path, so the two can never disagree â€” the alternative,
     calling ``list(limit=1)`` and reading ``total``, would deserialise a row and
     build a response model to produce one integer, which is the cost this endpoint
     exists to remove.
@@ -142,7 +142,7 @@ def export_outages_endpoint(
     format: str = "json",
     severity: Severity | None = None,
     status: OutageStatus | None = None,
-    search: str | None = None,
+    search: str | None = Query(None, max_length=200),
     start_date: datetime | None = None,
     end_date: datetime | None = None,
     affected_service: str | None = Query(
@@ -213,7 +213,7 @@ def list_violations(current_user=Depends(require_engineer), db: Session = Depend
 def list_outages(
     severity: Severity | None = None,
     status: OutageStatus | None = None,
-    search: str | None = None,
+    search: str | None = Query(None, max_length=200),
     start_date: datetime | None = None,
     end_date: datetime | None = None,
     affected_service: str | None = Query(
