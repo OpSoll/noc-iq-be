@@ -170,6 +170,13 @@ The backend will be available at:
 - Prometheus metrics: `http://localhost:8000/metrics`
 - Legacy compatibility: `http://localhost:8000/health`
 
+### Health Check Endpoints
+
+- `GET /health/liveness` confirms the application process is running and should be used for process-level liveness probes.
+- `GET /health/readiness` confirms the application is ready to serve requests and should be used before routing traffic to the service.
+- `GET /health` is the legacy compatibility endpoint for older clients and returns the simple status payload.
+- `GET /api/v1/health/detailed` reports dependency health, including database, Celery broker, and worker heartbeat checks, for operator diagnostics rather than simple probes.
+
 ## Celery Monitoring
 
 ### Flower (web dashboard)
