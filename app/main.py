@@ -225,6 +225,12 @@ app.add_middleware(LatencyLoggingMiddleware)
 
 app.add_middleware(PayloadSizeMiddleware)
 
+logger.info(
+    "CORS origins loaded: count=%d, source=%s",
+    len(settings.ALLOWED_ORIGINS),
+    "settings",
+)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.ALLOWED_ORIGINS,
