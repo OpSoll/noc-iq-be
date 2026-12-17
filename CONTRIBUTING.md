@@ -83,6 +83,18 @@ cp .env.example .env
 uvicorn main:app --reload
 ```
 
+> **Local-only config defaults.** Several values in [`.env.example`](.env.example) are
+> safe only on your own machine and must be replaced before any shared, staging or
+> production environment:
+>
+> - `CELERY_TASK_ALWAYS_EAGER=true` runs tasks in-process with no broker; shared
+>   environments need `false` plus real `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND`.
+> - `CELERY_BROKER_URL` / `CELERY_RESULT_BACKEND=redis://localhost:6379/0` point at a local Redis.
+> - `FLOWER_USER=admin` / `FLOWER_PASSWORD=changeme` are placeholder dashboard credentials.
+> - `SECRET_KEY` / `JWT_SECRET_KEY` placeholders must become strong random secrets
+>   (`openssl rand -hex 32`), different per environment.
+> - `STELLAR_NETWORK=testnet` with `STELLAR_FRIENDBOT_ENABLED=true` is for test funds only.
+
 **Smart Contracts:**
 ```bash
 cd noc-iq-contracts
