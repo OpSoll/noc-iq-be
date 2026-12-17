@@ -10,6 +10,12 @@ from app.services.audit_log import audit_log, BridgeOutcomeClass
 from app.services.trace import build_trace_chain
 from app.schemas.trace import TraceChain
 from app.core.security import require_admin
+from app.api.openapi_errors import (
+    forbidden_response,
+    http_error_response,
+    unauthorized_response,
+    validation_error_response,
+)
 
 router = APIRouter(prefix="/audit", tags=["audit"])
 
@@ -25,7 +31,34 @@ class AuditLogEntry(BaseModel):
     created_at: Optional[str] = Field(None, description="ISO timestamp the event was recorded")
 
 
-@router.get("", response_model=List[AuditLogEntry])
+@router.get(
+    "",
+    response_model=List[AuditLogEntry],
+    responses={
+        401: unauthorized_response(),
+        403: forbidden_response("admin"),
+        422: validation_error_response(
+            "Query parameter out of bounds or not parseable",
+            {
+                "limit_too_small": (
+                    "limit is below the minimum of 1",
+                    [{"loc": ["query", "limit"], "msg": "Input should be greater than or equal to 1",
+                      "type": "greater_than_equal"}],
+                ),
+                "limit_too_large": (
+                    "limit is above the maximum of 500",
+                    [{"loc": ["query", "limit"], "msg": "Input should be less than or equal to 500",
+                      "type": "less_than_equal"}],
+                ),
+                "offset_negative": (
+                    "offset is below the minimum of 0",
+                    [{"loc": ["query", "offset"], "msg": "Input should be greater than or equal to 0",
+                      "type": "greater_than_equal"}],
+                ),
+            },
+        ),
+    },
+)
 def get_audit_log(
     event_type_prefix: Optional[str] = Query(
         None,
@@ -55,7 +88,33 @@ def get_audit_log(
     )
 
 
-@router.get("/trace", response_model=TraceChain)
+@router.get(
+    "/trace",
+    response_model=TraceChain,
+    responses={
+        400: http_error_response(
+            "No filter parameter was supplied",
+            {
+                "missing_filter": (
+                    "None of outage_id, payment_id or tx_hash was provided",
+                    "At least one filter parameter is required: outage_id, payment_id, or tx_hash",
+                ),
+            },
+        ),
+        401: unauthorized_response(),
+        403: forbidden_response("admin"),
+        404: http_error_response(
+            "The filter did not resolve to any trace chain",
+            {
+                "chain_not_found": (
+                    "payment_id or tx_hash does not match any record",
+                    "No trace chain found for the given filter criteria. "
+                    "The outage, payment, or transaction hash may not exist.",
+                ),
+            },
+        ),
+    },
+)
 def get_trace(
     outage_id: Optional[str] = Query(
         None,
