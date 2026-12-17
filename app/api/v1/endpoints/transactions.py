@@ -9,11 +9,35 @@ from app.models.tx_provenance import (
 )
 from app.services.tx_provenance import TxProvenanceService
 from app.core.security import get_current_user
+from app.api.openapi_errors import (
+    http_error_response,
+    unauthorized_response,
+    validation_error_response,
+)
 
 router = APIRouter()
 
 
-@router.get("/{tx_hash}/provenance", response_model=TxProvenanceResponse)
+def _provenance_not_found_response():
+    return http_error_response(
+        "No provenance record exists for the transaction hash",
+        {
+            "provenance_not_found": (
+                "Unknown transaction hash",
+                "Transaction provenance not found",
+            ),
+        },
+    )
+
+
+@router.get(
+    "/{tx_hash}/provenance",
+    response_model=TxProvenanceResponse,
+    responses={
+        401: unauthorized_response(),
+        404: _provenance_not_found_response(),
+    },
+)
 def get_tx_provenance(
     tx_hash: str,
     current_user=Depends(get_current_user),
@@ -34,7 +58,37 @@ def get_tx_provenance(
     )
 
 
-@router.post("/{tx_hash}/verify", response_model=TxVerifyResponse)
+@router.post(
+    "/{tx_hash}/verify",
+    response_model=TxVerifyResponse,
+    responses={
+        401: unauthorized_response(),
+        404: _provenance_not_found_response(),
+        415: http_error_response(
+            "Request body is not sent as application/json",
+            {
+                "unsupported_media_type": (
+                    "Content-Type header is missing or is not application/json",
+                    "Unsupported Media Type. Expected one of: application/json.",
+                ),
+            },
+        ),
+        422: validation_error_response(
+            "Request body failed validation",
+            {
+                "force_not_boolean": (
+                    "force cannot be interpreted as a boolean",
+                    [{"loc": ["body", "force"], "msg": "Input should be a valid boolean, unable to interpret input",
+                      "type": "bool_parsing"}],
+                ),
+                "invalid_json": (
+                    "Body is not valid JSON",
+                    [{"loc": ["body", 1], "msg": "JSON decode error", "type": "json_invalid"}],
+                ),
+            },
+        ),
+    },
+)
 def verify_tx(
     tx_hash: str,
     payload: TxVerifyRequest,
