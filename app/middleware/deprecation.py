@@ -24,10 +24,10 @@ class DeprecationHeaderMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Callable:
         is_legacy = request.url.path == _V0_PREFIX or request.url.path.startswith(_V0_PREFIX + "/")
         if is_legacy:
+            # stdlib loggers reject arbitrary kwargs; pass context via ``extra``.
             logger.info(
                 "Legacy API V0 invocation",
-                method=request.method,
-                path=request.url.path,
+                extra={"method": request.method, "path": request.url.path},
             )
         response = await call_next(request)
         if is_legacy:
