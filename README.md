@@ -142,6 +142,8 @@ cp .env.example .env
 
 **SECURITY WARNING**: Never commit `.env` files to version control. The `.env.example` file shows the required variables with placeholder values.
 
+Some `.env.example` defaults are **local-only**; see [docs/local-config-defaults.md](docs/local-config-defaults.md) before deploying anywhere shared.
+
 Startup validation fails fast if critical settings are malformed. In particular:
 
 - `API_V1_PREFIX` must start with `/`
