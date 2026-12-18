@@ -7,7 +7,8 @@ the documented value, so the docs cannot drift from actual behavior.
 
 import pytest
 
-from app.main import app
+from openapi_error_replay import assert_matches_documented_error
+from openapi_error_replay import documented_examples as _documented_examples
 
 ADMIN = {"Authorization": "Bearer test-admin-token"}
 ENGINEER = {"Authorization": "Bearer test-engineer-token"}
@@ -73,14 +74,6 @@ CASES = {
 }
 
 
-def _documented_examples(path: str, method: str):
-    operation = app.openapi()["paths"][path][method]
-    for status, response in operation["responses"].items():
-        examples = response.get("content", {}).get("application/json", {}).get("examples", {})
-        for key, example in examples.items():
-            yield int(status), key, example["value"]
-
-
 @pytest.mark.parametrize("path,method,status,key", sorted(CASES), ids=lambda v: str(v))
 def test_documented_example_matches_live_response(client, path, method, status, key):
     documented = {(s, k): value for s, k, value in _documented_examples(path, method)}
@@ -91,7 +84,7 @@ def test_documented_example_matches_live_response(client, path, method, status, 
     response = client.request(method.upper(), request["url"], **options)
 
     assert response.status_code == status
-    assert response.json() == documented[(status, key)]
+    assert_matches_documented_error(response, documented[(status, key)])
 
 
 @pytest.mark.parametrize("path,method", DOCUMENTED_ENDPOINTS, ids=lambda v: str(v))
