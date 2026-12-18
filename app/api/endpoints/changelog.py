@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.api import deps
+from app.core.security import require_admin
 from app.schemas.changelog import ChangelogEntryCreate, ChangelogEntryResponse
 from app.services.changelog import ChangelogService
 
@@ -30,7 +31,7 @@ def get_changelog(
     "/",
     response_model=ChangelogEntryResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(deps.require_admin)],
+    dependencies=[Depends(require_admin)],
 )
 def add_changelog_entry(
     *,
