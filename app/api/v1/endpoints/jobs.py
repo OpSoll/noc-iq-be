@@ -458,6 +458,9 @@ def list_jobs(
     return [_serialize_job(j) for j in query.limit(limit).all()]
 
 
+# ``:uuid`` keeps this route from swallowing the static GET routes declared
+# later in this module (/dead-letter, /quarantined, /retention-stats,
+# /retry-policies), which would otherwise fail UUID validation or role checks.
 @router.get("/{job_id}", response_model=JobResponse)
 def get_job(
     job_id: UUID,
