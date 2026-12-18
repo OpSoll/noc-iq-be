@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.api.openapi_errors import forbidden_response, unauthorized_response, validation_error_response
 from app.core.security import require_engineer
 from app.db.session import get_db
 from app.models.sla import SLATrendPoint
@@ -27,6 +28,26 @@ _GROUP_BY_TO_BUCKET = {
     "/sla-trends",
     response_model=list[SLATrendPoint],
     summary="SLA trend buckets with configurable grouping",
+    responses={
+        401: unauthorized_response(),
+        403: forbidden_response("engineer"),
+        422: validation_error_response(
+            "Query parameter is not supported or out of bounds",
+            {
+                "invalid_group_by": (
+                    "group_by is not one of daily, weekly, monthly",
+                    [{"loc": ["query", "group_by"],
+                      "msg": "String should match pattern '^(daily|weekly|monthly)$'",
+                      "type": "string_pattern_mismatch"}],
+                ),
+                "days_too_large": (
+                    "days is above the maximum of 365",
+                    [{"loc": ["query", "days"], "msg": "Input should be less than or equal to 365",
+                      "type": "less_than_equal"}],
+                ),
+            },
+        ),
+    },
 )
 def sla_trends(
     group_by: str = Query(

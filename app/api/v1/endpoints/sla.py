@@ -37,8 +37,99 @@ from app.utils.analytics_exporter import (
     export_analytics_summary,
 )
 from app.core.security import require_admin, require_engineer
+from app.api.openapi_errors import (
+    forbidden_response,
+    http_error_response,
+    unauthorized_response,
+    validation_error_response,
+)
 
 router = APIRouter()
+
+# ---------------------------------------------------------------------------
+# OpenAPI error examples for the key analytics endpoints. Documentation only;
+# every example is replayed against the live API by
+# tests/test_analytics_error_examples.py so it cannot drift.
+# ---------------------------------------------------------------------------
+
+_ENGINEER_AUTH_ERRORS = {
+    401: unauthorized_response(),
+    403: forbidden_response("engineer"),
+}
+
+_ADMIN_AUTH_ERRORS = {
+    401: unauthorized_response(),
+    403: forbidden_response("admin"),
+}
+
+_ANALYTICS_TRENDS_ERRORS = {
+    **_ENGINEER_AUTH_ERRORS,
+    400: http_error_response(
+        "Bucket or timezone is not supported",
+        {
+            "invalid_bucket": (
+                "bucket is not one of day, week, month",
+                "Invalid bucket 'year'. Must be one of: day, week, month",
+            ),
+            "unknown_timezone": (
+                "tz is not a known IANA timezone name",
+                "Unknown timezone: 'Mars/Base'",
+            ),
+        },
+    ),
+    422: validation_error_response(
+        "Query parameter out of bounds",
+        {
+            "days_too_small": (
+                "days is below the minimum of 1",
+                [{"loc": ["query", "days"], "msg": "Input should be greater than or equal to 1",
+                  "type": "greater_than_equal"}],
+            ),
+            "days_too_large": (
+                "days is above the maximum of 90",
+                [{"loc": ["query", "days"], "msg": "Input should be less than or equal to 90",
+                  "type": "less_than_equal"}],
+            ),
+        },
+    ),
+}
+
+_PERFORMANCE_AGGREGATION_ERRORS = {
+    **_ENGINEER_AUTH_ERRORS,
+    400: http_error_response(
+        "Date range is inverted",
+        {
+            "inverted_date_range": (
+                "start_date is later than end_date",
+                "start_date cannot be after end_date",
+            ),
+        },
+    ),
+    422: validation_error_response(
+        "Date parameter is not a valid datetime",
+        {
+            "invalid_start_date": (
+                "start_date cannot be parsed as a date or datetime",
+                [{"loc": ["query", "start_date"],
+                  "msg": "Input should be a valid datetime or date, input is too short",
+                  "type": "datetime_from_date_parsing"}],
+            ),
+        },
+    ),
+}
+
+_SNAPSHOT_READ_ERRORS = {
+    **_ENGINEER_AUTH_ERRORS,
+    404: http_error_response(
+        "No snapshot exists for the requested key",
+        {
+            "snapshot_not_found": (
+                "No snapshot has been materialized for snapshot_key yet",
+                "No snapshot found for the given key",
+            ),
+        },
+    ),
+}
 
 # Cache dashboard KPIs and trends for 30 seconds to reduce repeated DB load.
 _dashboard_cache: TTLCache = TTLCache(ttl_seconds=30)
@@ -255,7 +346,7 @@ def update_sla_config(severity: str, payload: SLAConfigUpdateRequest, current_us
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-@router.get("/analytics/dashboard", response_model=SLADashboardKPI)
+@router.get("/analytics/dashboard", response_model=SLADashboardKPI, responses=_ENGINEER_AUTH_ERRORS)
 def get_sla_dashboard_kpis(
     response: Response,
     severity: str | None = Query(default=None),
@@ -279,7 +370,7 @@ def get_sla_dashboard_kpis(
     return result
 
 
-@router.get("/analytics/trends", response_model=list[SLATrendPoint])
+@router.get("/analytics/trends", response_model=list[SLATrendPoint], responses=_ANALYTICS_TRENDS_ERRORS)
 def get_sla_trends(
     response: Response,
     days: int = Query(default=7, ge=1, le=90),
@@ -314,7 +405,11 @@ def get_sla_trends(
     return result
 
 
-@router.get("/performance/aggregation", response_model=SLAPerformanceAggregation)
+@router.get(
+    "/performance/aggregation",
+    response_model=SLAPerformanceAggregation,
+    responses=_PERFORMANCE_AGGREGATION_ERRORS,
+)
 def aggregate_sla_performance(
     response: Response,
     start_date: datetime | None = Query(default=None),
@@ -363,7 +458,7 @@ def create_analytics_snapshot(
     return snapshot
 
 
-@router.get("/analytics/snapshot", response_model=SLAAnalyticsSnapshot)
+@router.get("/analytics/snapshot", response_model=SLAAnalyticsSnapshot, responses=_SNAPSHOT_READ_ERRORS)
 def get_latest_analytics_snapshot(
     snapshot_key: str = Query(default="global"),
     current_user=Depends(require_engineer),
@@ -377,7 +472,7 @@ def get_latest_analytics_snapshot(
     return snapshot
 
 
-@router.post("/analytics/snapshot/rebuild", response_model=SLAAnalyticsSnapshot)
+@router.post("/analytics/snapshot/rebuild", response_model=SLAAnalyticsSnapshot, responses=_ADMIN_AUTH_ERRORS)
 def rebuild_analytics_snapshot(
     snapshot_key: str = Query(default="global"),
     current_user=Depends(require_admin),

@@ -11,6 +11,9 @@ The documented shapes mirror what the API actually returns:
 * Request validation failures (422) use the envelope produced by
   ``app.api.validation.format_validation_errors``. The 422 examples are built
   with that same function so the documented shape cannot drift from it.
+* Every error body also carries the request's ``correlation_id`` (the same
+  value as the ``X-Correlation-ID`` response header). It is unique per
+  request, so examples show the fixed placeholder ``EXAMPLE_CORRELATION_ID``.
 """
 
 from typing import Any, Dict, List, Mapping, Sequence, Tuple, Union
@@ -19,11 +22,17 @@ from pydantic import BaseModel, Field
 
 from app.api.validation import format_validation_errors
 
+#: Placeholder shown in examples; real responses carry a per-request UUID.
+EXAMPLE_CORRELATION_ID = "3f2b8c4e-1a6d-4e9b-9c7a-5d0e2f1b8a64"
+
+_CORRELATION_ID_DESCRIPTION = "Request correlation ID, identical to the X-Correlation-ID response header"
+
 
 class HTTPErrorBody(BaseModel):
     """Body returned for errors raised through ``HTTPException``."""
 
     detail: str = Field(..., description="Human readable error message")
+    correlation_id: str = Field(..., description=_CORRELATION_ID_DESCRIPTION)
 
 
 class ValidationErrorDetail(BaseModel):
@@ -40,6 +49,7 @@ class ValidationErrorBody(BaseModel):
     code: str = Field(..., description="Always VALIDATION_ERROR")
     message: str = Field(..., description="Always 'Request validation failed'")
     details: List[ValidationErrorDetail] = Field(..., description="One entry per validation problem")
+    correlation_id: str = Field(..., description=_CORRELATION_ID_DESCRIPTION)
 
 
 # key -> (summary, detail message)
@@ -68,7 +78,10 @@ def http_error_response(description: str, examples: HTTPErrorExamples) -> Dict[s
     return _build(
         HTTPErrorBody,
         description,
-        {key: (summary, {"detail": detail}) for key, (summary, detail) in examples.items()},
+        {
+            key: (summary, {"detail": detail, "correlation_id": EXAMPLE_CORRELATION_ID})
+            for key, (summary, detail) in examples.items()
+        },
     )
 
 
@@ -78,7 +91,13 @@ def validation_error_response(description: str, examples: ValidationErrorExample
         ValidationErrorBody,
         description,
         {
-            key: (summary, format_validation_errors([dict(error) for error in errors]))
+            key: (
+                summary,
+                {
+                    **format_validation_errors([dict(error) for error in errors]),
+                    "correlation_id": EXAMPLE_CORRELATION_ID,
+                },
+            )
             for key, (summary, errors) in examples.items()
         },
     )
